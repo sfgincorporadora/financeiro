@@ -1424,10 +1424,12 @@ function viewLista(modo) {
         <select id="fjur" title="Como somar juros e multas">${opts([['com', 'Valores com juros'], ['sem', 'Sem juros (só o principal)'], ['so', 'Só juros e multas']], F.jur)}</select>
         <label class="tgl"><input type="checkbox" id="fgrp" ${agrup ? 'checked' : ''}> Agrupar lotes</label>
         <button class="btn" id="bSel">Selecionar</button>
+        <button class="btn" id="bExpL" title="Exportar os lançamentos filtrados em PDF ou Excel">Exportar</button>
       </div><div id="lsaldo"></div><div class="card"><div id="ltot" class="ltot"></div><div id="lrows" class="tlist"></div><div id="lmore"></div></div><div id="selbar" class="selbar hidden"></div>`;
       const bind = (id, k, ev = 'change') => $('#' + id, el)?.addEventListener(ev, e => { F[k] = e.target.value; limite = 200; if (k === 'per') $('#fcustom', el).classList.toggle('hidden', F.per !== 'custom'); this.refresh(el); });
       bind('fq', 'q', 'input'); bind('fst', 'st'); bind('fconta', 'conta'); bind('fper', 'per'); bind('fini', 'ini'); bind('ffim', 'fim'); bind('femp', 'emp'); bind('fobra', 'obra'); bind('fjur', 'jur'); ligarMultiSel(el, 'flocs', v => { F.locs = v; limite = 200; this.refresh(el); }); ligarMultiSel(el, 'fdests', v => { F.dests = v; limite = 200; this.refresh(el); });
       $('#fgrp', el).onchange = e => { agrup = e.target.checked; limite = 200; this.refresh(el); };
+      $('#bExpL', el).onclick = () => el._exp && menuExportarLista(el._exp);
       const bs = $('#bSel', el); if (bs) bs.onclick = () => { selMode = !selMode; listaSel.clear(); bs.classList.toggle('on', selMode); bs.textContent = selMode ? 'Cancelar seleção' : 'Selecionar'; this.refresh(el); };
     },
     sair() { listaSel.clear(); },
@@ -1475,6 +1477,7 @@ function viewLista(modo) {
       const dOf = x => ((campo === 'pag' ? (x.pag || x.venc) : x.venc) || '');
       const subMes = {}; for (const x of rows) { const m = dOf(x).slice(0, 7); subMes[m] = (subMes[m] || 0) + valT(x); }
       const entradas = agrup ? agrupar(rows, campo) : rows.map(t => ({ t }));
+      el._exp = { modo, F: { ...F }, per, entradas, campo, st, valT, jurT, saldoMap, tot, jurTot, ent, sai, n: rows.length };
       for (const e of entradas.slice(0, limite)) {
         const t = e.t || e.itens[0]; const m = dOf(t).slice(0, 7);
         if (m !== mesAtual) { mesAtual = m; html += `<div class="mhead"><span>${mesNome(m)}</span><span class="${cls(subMes[m])}">${brl(subMes[m])}</span></div>`; }
