@@ -1305,9 +1305,11 @@ ACOES.grp = d => {
   const ts = d.ids.split(',').map(id => S.byId.get(id)).filter(Boolean); if (!ts.length) return;
   const ab = ts.filter(t => !pago(t)); const tot = sum(ts, t => t.valor);
   const f = folha(baseItem(ts[0]), `<div class="resumo"><b>${ts.length} lançamentos · quadra ${esc(ts[0].quadra)}</b><div class="big ${cls(tot)}">${brl2(tot)}</div><span class="muted">${esc(ts[0].destino)} · ${pago(ts[0]) ? 'pago em ' + dBR(ts[0].pag) : 'vence ' + dBR(ts[0].venc)}</span></div>
-    <div class="acts wrap">${ab.length ? `<button class="btn primary" id="gBx">${ts[0].valor < 0 ? 'Registrar pagamento' : 'Registrar recebimento'} de ${ab.length === ts.length ? 'todos' : ab.length + ' em aberto'}</button>` : ''}<button class="btn danger ghost" id="gDel">Excluir todos</button></div>
+    <div class="acts wrap">${ab.length ? `<button class="btn primary" id="gBx">${ts[0].valor < 0 ? 'Registrar pagamento' : 'Registrar recebimento'} de ${ab.length === ts.length ? 'todos' : ab.length + ' em aberto'}</button>` : ''}<button class="btn" id="gEd">Editar todos</button><button class="btn" id="gRed">Alterar quadras e lotes</button><button class="btn danger ghost" id="gDel">Excluir todos</button></div>
     <div class="tlist">${ts.sort((a, b) => lotSort(a.lote, b.lote)).map(t => linhaTitulo(t, { mostrarPago: true })).join('')}</div>`, { largo: true });
   const bx = f.el.querySelector('#gBx'); if (bx) bx.onclick = () => { f.fechar(); formBaixa(ab.map(t => t.id)); };
+  f.el.querySelector('#gEd').onclick = () => { f.fechar(); editarGrupo(ts.map(t => t.id)); };
+  f.el.querySelector('#gRed').onclick = () => { f.fechar(); ACOES.redividir({ id: ts[0].id }); };
   f.el.querySelector('#gDel').onclick = async () => { if (await confirmar(`Excluir os <b>${ts.length}</b> lançamentos deste grupo?`, 'Excluir')) { excluirTitulos(ts.map(t => t.id)); f.fechar(); toast(ts.length + ' lançamentos excluídos'); } };
   f.el.addEventListener('click', ev => { if (ev.target.closest('[data-act="abrir"]')) f.fechar(); });
 };
