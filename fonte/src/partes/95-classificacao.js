@@ -251,7 +251,7 @@ ACOES.quitarConv = d => {
   const recebidas = grupo.filter(pago); const principal = sum(recebidas.length ? recebidas : grupo, x => x.valor);
   const f = folha('Devolver dívida conversível', `<form class="form" id="fx"><p>${esc(t.forn || 'Investidor')} · principal ${recebidas.length ? 'recebido' : 'previsto'} <b>${brl2(principal)}</b>${grupo.length > 1 ? ` em ${grupo.length} parcela(s)` : ''}</p>
     <p class="muted small">O principal volta como <b>devolução</b> (sai do passivo, não é despesa). Os juros entram como despesa financeira no destino "${DEST_JUROS}" e aparecem na DRE.</p>
-    <div class="g2"><label>Data da devolução<input type="date" name="d" value="${hoje()}" required></label><label>Conta<select name="conta">${opts(E().contas.map(c => c.nome), E().contas.find(c => empConta(c.nome) === empT(t))?.nome)}</select></label></div>
+    <div class="g2"><label>Data da devolução<input type="date" name="d" value="${hoje()}" required></label><label>Conta<select name="conta">${opts(E().contas.map(c => c.nome), E().contas.find(c => empConta(c.nome) === empT(t))?.nome || contaPrincipal())}</select></label></div>
     <div class="g3"><label>Principal (R$)<input name="pr" inputmode="decimal" value="${fNum2.format(principal)}"></label><label>Taxa (% ao mês)<input name="tx" inputmode="decimal" placeholder="Ex.: 1"></label><label>Juros (R$)<input name="ju" inputmode="decimal" placeholder="0,00"></label></div>
     <p class="hint-data info" id="jHint">Informe a taxa para calcular os juros simples desde cada recebimento, ou digite o valor dos juros direto.</p>
     <label class="chk"><input type="checkbox" name="pg"> Já foi pago (lança direto no extrato)</label>
