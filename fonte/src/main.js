@@ -685,6 +685,7 @@ async function lerArquivoDocumento(file) {
 function formNovo(def = {}) {
   const h = hoje();
   const f = folha('Novo lançamento', `<form id="fNovo" class="form">
+    <div class="copiar-de"><button type="button" class="btn sm" id="bCopiar">Copiar de outro lançamento</button>${def.copiaDe ? `<span class="muted small">Copiado de: ${esc(def.copiaDe)}. Confira e altere o que precisar.</span>` : ''}</div>
     <details class="leitor"><summary>${ic('scan', 16)} Ler boleto ou nota fiscal</summary>
       <p class="muted small">Cole a linha digitável do boleto ou a chave da nota, ou escolha o PDF do boleto, o PDF ou o XML da nota, ou uma foto do código de barras. O app preenche o que encontrar e guarda o arquivo como anexo.</p>
       <textarea name="codigo" rows="2" placeholder="Linha digitável, código de barras ou chave de 44 dígitos"></textarea>
@@ -713,10 +714,10 @@ function formNovo(def = {}) {
     <label class="chk"><input type="checkbox" name="util" ${prefUtil() ? 'checked' : ''}> Vencimento em fim de semana ou feriado vai para o próximo dia útil</label>
     <div id="boxParc"></div>
     <div id="boxReal" class="g3"><label>Data do pagamento<input type="date" name="pag" value="${def.pag || h}"></label><label>Conta<select name="conta">${opts(E().contas.map(c => c.nome), def.conta || contaPrincipal())}</select></label><label>Juros / multa (R$) <span class="muted">fora do valor</span><input name="jurosR" inputmode="decimal" placeholder="0,00"></label></div>
-    <div class="g2"><label>Quantidade <span class="muted">(opcional, para histórico de preço)</span><input name="qtd" inputmode="decimal" placeholder="Ex.: 200"></label><label>Unidade<input name="unid" list="dlUnid" placeholder="sc, m³, un, kg"></label></div><datalist id="dlUnid"><option value="sc"><option value="m³"><option value="m²"><option value="un"><option value="kg"><option value="t"><option value="milheiro"><option value="m"></datalist>
+    <div class="g2"><label>Quantidade <span class="muted">(opcional, para histórico de preço)</span><input name="qtd" inputmode="decimal" placeholder="Ex.: 200" value="${def.qtd ? esc(String(def.qtd).replace('.', ',')) : ''}"></label><label>Unidade<input name="unid" list="dlUnid" placeholder="sc, m³, un, kg" value="${esc(def.unid || '')}"></label></div><datalist id="dlUnid"><option value="sc"><option value="m³"><option value="m²"><option value="un"><option value="kg"><option value="t"><option value="milheiro"><option value="m"></datalist>
     <div id="rowAbat"><label>Desconta de uma conta já prevista? <span class="muted">(ex.: adiantamento da mão de obra que estava em contas a pagar)</span><select name="abat"><option value="">Não: é um gasto a mais, fora do previsto</option></select></label><p class="hint-data info" id="abatHint"></p></div>
-    <div class="g2"><label class="chk"><input type="checkbox" name="nf"> Tem nota fiscal</label><label>Número da NF<input name="nfNum" inputmode="numeric" placeholder="opcional"></label></div>
-    <label>Observação<textarea name="obs" rows="2"></textarea></label>
+    <div class="g2"><label class="chk"><input type="checkbox" name="nf" ${def.nf ? 'checked' : ''}> Tem nota fiscal</label><label>Número da NF<input name="nfNum" inputmode="numeric" placeholder="opcional"></label></div>
+    <label>Observação<textarea name="obs" rows="2">${esc(def.obs || '')}</textarea></label>
     <div id="boxAnexos" class="anx"></div>
     <div class="preview" id="prevNovo"></div>
     <div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary" type="submit">Salvar</button></div>
@@ -728,12 +729,12 @@ function formNovo(def = {}) {
   $$('#segTipo button', F).forEach(b => b.onclick = () => { tipo = b.dataset.v; $$('#segTipo button', F).forEach(x => x.classList.toggle('on', x === b)); F.destino.value = tipo === 'entrada' ? 'Venda' : 'Material'; $('#rowEtapa', F).classList.toggle('hidden', tipo === 'entrada'); prev(); });
   const qsMarcadas = () => $$('[name=qsel]:checked', F).map(c => c.value);
   const quadrasBox = () => {
-    const ob = F.obra ? F.obra.value : ''; const marc = new Set(qsMarcadas().length ? qsMarcadas() : (F.quadra.value !== '-' ? [F.quadra.value] : []));
+    const ob = F.obra ? F.obra.value : ''; const marc = new Set(qsMarcadas().length ? qsMarcadas() : (F.quadra.value !== '-' ? [F.quadra.value] : [])); if (def.quadras && !quadrasBox.feito) def.quadras.forEach(q => marc.add(q)); quadrasBox.feito = true;
     const qs = quadrasDaObra(variasObras() ? ob : '');
     $('#boxQuadras', F).innerHTML = qs.map(q => `<label class="pick"><input type="checkbox" name="qsel" value="${esc(q)}" ${marc.has(q) ? 'checked' : ''}><span>${esc(q)}</span></label>`).join('') || '<span class="muted small">Nenhuma quadra nesta obra.</span>';
   };
   const lotesBox = () => {
-    const ant = new Set($$('[name=lotes]:checked', F).map(c => c.value)); if (def.lote && def.quadra && !lotesBox.feito) ant.add(def.quadra + '|' + def.lote); lotesBox.feito = true;
+    const ant = new Set($$('[name=lotes]:checked', F).map(c => c.value)); if (!lotesBox.feito) { if (def.lote && def.quadra) ant.add(def.quadra + '|' + def.lote); (def.lotes || []).forEach(k => ant.add(k)); } lotesBox.feito = true;
     const qs = qsMarcadas(); F.quadra.value = qs[0] || '-';
     $('#boxLotes', F).innerHTML = qs.filter(q => lotesDe(q).length).map(q => `<div class="lbl">Lotes da quadra ${esc(q)} <span class="muted">(nenhum = custo geral da quadra)</span> <button type="button" class="btn link sm" data-lt="all" data-q="${esc(q)}">Todos</button><button type="button" class="btn link sm" data-lt="none" data-q="${esc(q)}">Limpar</button></div>
       <div class="chips">${lotesDe(q).map(l => `<label class="pick"><input type="checkbox" name="lotes" value="${esc(q + '|' + l)}" ${ant.has(q + '|' + l) ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`).join('');
@@ -834,6 +835,7 @@ function formNovo(def = {}) {
   F.recorrente.onchange = () => { modoRec(); prev(); }; modoRec();
   F.addEventListener('input', prev); F.addEventListener('change', prev);
   lotesBox(); real(); recalcParc(); prev(); montaAbat();
+  $('#bCopiar', F).onclick = () => escolherCopia(its => { f.fechar(); formNovo(defDeCopia(its, def)); });
   const anx = caixaAnexos($('#boxAnexos', F), () => F.realizado.checked ? 'comprovante' : 'nota');
   const aplicarLido = (o, arquivos) => {
     const feito = [];

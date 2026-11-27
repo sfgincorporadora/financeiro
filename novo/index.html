@@ -423,6 +423,8 @@ details.leitor[open] summary{margin-bottom:8px}details.leitor textarea{width:100
 .top .busca-btn{margin-left:2px}
 .lista-simples{margin:4px 0 10px;padding-left:18px;font-size:13.5px}.vinc-lista{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .vinc{display:grid;grid-template-columns:22px 86px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13.5px;cursor:pointer}
+.vinc.cp-item{grid-template-columns:86px minmax(0,1fr) auto;width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;font:inherit;font-size:13.5px;color:inherit}.vinc.cp-item:hover{background:var(--bg2,rgba(0,0,0,.04))}
+.copiar-de{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:4px}
 .plano-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 64px minmax(0,.9fr) minmax(0,1.1fr) 28px;gap:6px;align-items:center;margin-bottom:6px}
 .plano-row .x{border:0;background:none;font-size:20px;color:var(--muted);cursor:pointer}
 @media (max-width:700px){.plano-row{grid-template-columns:1fr 1fr 56px;}.plano-row input[type=date]{grid-column:1/3}}
@@ -463,6 +465,6 @@ details.msel{position:relative}details.msel>summary{list-style:none;cursor:point
 </head>
 <body>
 <div class="loading">Carregando…</div>
-<script src="app.js?v=202611272041"></script>
+<script src="app.js?v=202611272105"></script>
 </body>
 </html>
