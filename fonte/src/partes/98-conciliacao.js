@@ -27,6 +27,44 @@ ACOES.cEsc = d => {
   $('#eOk', f.el).onclick = () => { const ts = $$('#el input:checked', f.el).map(x => S.byId.get(x.value)).filter(Boolean); if (!ts.length) { toast('Marque pelo menos um lançamento.', 'err'); return; }
     salvarTitulos(ts.map(t => pago(t) ? { ...t, conc: l.id } : { ...t, status: 'pago', pag: l.d, conta: concConta, conc: l.id })); f.fechar(); toast('Conciliado'); };
 };
+/* De qual conta é o extrato: pelo número da conta no OFX; se não estiver cadastrado,
+   pergunta (sugerindo pelo código do banco) e guarda o número para as próximas vezes. */
+const BANCOS_OFX = { '1': ['Banco do Brasil', 'brasil'], '33': ['Santander', 'santander'], '77': ['Inter', 'inter'], '104': ['Caixa Econômica Federal', 'caixa'], '208': ['BTG Pactual', 'btg'], '212': ['Banco Original', 'original'], '237': ['Bradesco', 'bradesco'], '260': ['Nubank', 'nu'], '290': ['PagBank', 'pag'], '336': ['C6 Bank', 'c6'], '341': ['Itaú', 'itau'], '422': ['Safra', 'safra'], '748': ['Sicredi', 'sicredi'], '756': ['Sicoob', 'sicoob'] };
+function contaDoExtrato(r) {
+  const cs = E().contas; const dig = soDig(r.acct || '');
+  const porNum = dig && cs.find(c => c.num && (soDig(c.num).endsWith(dig.slice(-5)) || dig.endsWith(soDig(c.num).slice(-5))));
+  if (porNum) { if (porNum.nome !== concConta) toast(`Extrato da conta ${porNum.nome} (nº ${r.acct})`); return Promise.resolve(porNum.nome); }
+  const cod = String(+soDig(r.banco || '') || ''); const bk = BANCOS_OFX[cod];
+  const palavra = new RegExp('\\b' + (bk ? bk[1] : '#') + '\\b');
+  const palpite = bk && cs.find(c => (c.banco && soDig(c.banco).includes(cod) && cod.length >= 3) || palavra.test(normTxt((c.banco || '') + ' ' + c.nome)));
+  return new Promise(res => {
+    let ok = false;
+    const f = folha('De qual conta é este extrato?', `<form class="form" id="fx">
+      <p>${bk || r.acct ? `No arquivo: ${bk ? '<b>' + esc(bk[0]) + '</b>' : 'banco não informado'}${r.acct ? ` · conta <b>${esc(r.acct)}</b>` : ''}. ${cs.some(c => c.num) ? 'Esse número não está cadastrado em nenhuma conta.' : 'As contas ainda não têm número cadastrado.'}` : 'O arquivo não informa o banco nem a conta.'} Escolha a conta onde as linhas vão entrar.</p>
+      <label>Conta<select name="c">${opts(cs.map(c => c.nome), (palpite || {}).nome || concConta)}</select></label>
+      ${r.acct ? `<label class="chk"><input type="checkbox" name="g" checked> <span>Guardar o número ${esc(r.acct)} nesta conta<br><span class="muted small">Nas próximas importações o app reconhece a conta sozinho.</span></span></label>` : ''}
+      <div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Importar</button></div></form>`, { aoFechar: () => { if (!ok) res(null); } });
+    const F = f.el.querySelector('#fx');
+    F.onsubmit = e => { e.preventDefault(); ok = true; const nome = F.c.value;
+      if (r.acct && F.g && F.g.checked) { const n = clone(E()); const c = n.contas.find(x => x.nome === nome); if (c) { c.num = r.acct; if (!c.banco && bk) c.banco = `${bk[0]} (${cod.padStart(3, '0')})`; salvarEstrutura(n); } }
+      f.fechar(); res(nome); };
+  });
+}
+/* Mover o extrato importado (e as baixas feitas a partir dele) para outra conta. */
+ACOES.cMover = () => {
+  const a = concCache; if (!a) return; const origem = concConta; const outras = E().contas.map(c => c.nome).filter(n => n !== origem);
+  const ids = new Set(a.linhas.map(l => l.id)); const ts = S.list.filter(t => t.conc && ids.has(t.conc) && t.conta === origem);
+  const f = folha('Mover extrato · ' + origem, `<form class="form" id="fx"><p>Leva as <b>${a.linhas.length}</b> linha(s) deste extrato para outra conta.${ts.length ? ` Os <b>${ts.length}</b> lançamento(s) já conciliados com ele passam a ser da conta escolhida.` : ''}</p>
+    <label>Para a conta<select name="c">${opts(outras, contaPrincipal() !== origem ? contaPrincipal() : outras[0])}</select></label>
+    <div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Mover</button></div></form>`);
+  f.el.querySelector('#fx').onsubmit = e => { e.preventDefault(); const dest = e.target.c.value;
+    const ex = S.extratos[contaId(origem)] || { linhas: {} }; const cur = S.extratos[contaId(dest)] || { linhas: {} };
+    const novo = { ...cur, conta: dest, linhas: { ...(cur.linhas || {}), ...(ex.linhas || {}) }, importado: Date.now() }; if (ex.saldo != null) { novo.saldo = ex.saldo; novo.saldoData = ex.saldoData; }
+    S.extratos[contaId(dest)] = novo; gravar(doc(db, 'extratos', contaId(dest)), novo).catch(onErroEscrita);
+    const vazio = { conta: origem, linhas: {}, importado: Date.now() }; S.extratos[contaId(origem)] = vazio; gravar(doc(db, 'extratos', contaId(origem)), vazio).catch(onErroEscrita);
+    if (ts.length) salvarTitulos(ts.map(t => ({ ...t, conta: dest })));
+    concConta = dest; f.fechar(); toast(`Extrato movido para ${dest}${ts.length ? ` · ${ts.length} lançamento(s) trocados de conta` : ''}`); refreshView(); };
+};
 /* Limpar o extrato importado da conta. */
 ACOES.cLimpar = () => {
   const a = concCache; if (!a) return; const ls = a.linhas; const ok = ls.filter(l => l.st === 'ok'); const pend = ls.length - ok.length;

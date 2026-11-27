@@ -2016,7 +2016,7 @@ function lerExtratoBanco(txt) {
       return { id: 'k' + hashTxt(fit), d, desc, v };
     }).filter(l => /^\d{4}-\d{2}-\d{2}$/.test(l.d) && isFinite(l.v));
     const bal = txt.match(/<LEDGERBAL>[\s\S]*?<BALAMT>\s*([-\d.,]+)/i), dta = txt.match(/<LEDGERBAL>[\s\S]*?<DTASOF>\s*(\d{8})/i);
-    return { acct: tag(txt, 'ACCTID'), linhas, saldo: bal ? parseFloat(bal[1].replace(',', '.')) : null, saldoData: dta ? dta[1].slice(0, 4) + '-' + dta[1].slice(4, 6) + '-' + dta[1].slice(6, 8) : '' };
+    return { acct: tag(txt, 'ACCTID'), banco: tag(txt, 'BANKID'), linhas, saldo: bal ? parseFloat(bal[1].replace(',', '.')) : null, saldoData: dta ? dta[1].slice(0, 4) + '-' + dta[1].slice(4, 6) + '-' + dta[1].slice(6, 8) : '' };
   }
   // CSV: data; descrição; valor (separador ; ou ,)
   const rows = txt.split(/\r?\n/).filter(r => r.trim());
@@ -2062,7 +2062,7 @@ const ST_CONC = { ok: ['Conciliada', 'ok'], auto: ['Encontrada', 'ok'], sug: ['S
 VIEWS.conciliacao = {
   titulo: 'Conciliação bancária',
   refresh(el) {
-    const contas = E().contas.map(c => c.nome); if (!contas.includes(concConta)) concConta = contas[0];
+    const contas = E().contas.map(c => c.nome); if (!contas.includes(concConta)) concConta = contaPrincipal() || contas[0];
     const a = analisarConc(concConta); concCache = a;
     const sd = saldos().contas.find(c => c.nome === concConta);
     const ls = a ? a.linhas : [];
@@ -2072,7 +2072,7 @@ VIEWS.conciliacao = {
       <label class="btn primary file rw">Importar extrato (OFX ou CSV)<input type="file" id="cfile" accept=".ofx,.OFX,.csv,.txt" hidden></label>
       ${ls.some(l => l.st === 'auto') ? `<button class="btn rw" id="cAll">Confirmar todas encontradas (${ls.filter(l => l.st === 'auto').length})</button>` : ''}
       <label class="tgl"><input type="checkbox" id="cTodas" ${concTodas ? 'checked' : ''}> Mostrar já conciliadas e ignoradas</label>
-      ${a && a.linhas.length ? '<button class="btn ghost rw" data-act="cLimpar">Limpar extrato</button>' : ''}</div>
+      ${a && a.linhas.length ? `<button class="btn ghost rw" data-act="cLimpar">Limpar extrato</button>${contas.length > 1 ? '<button class="btn ghost rw" data-act="cMover">Mover para outra conta</button>' : ''}` : ''}</div>
     ${!a ? `<div class="card empty"><h2>Nenhum extrato importado para ${esc(concConta)}</h2><p class="muted">No app ou internet banking do banco, exporte o extrato do período em <b>OFX</b> (ou CSV) e importe aqui. O sistema casa cada linha com os lançamentos, inclusive rateios por lote.</p></div>` : `
     <div class="grid kpis k4">${kpi('Saldo no banco', a.ex.saldo != null ? brl2(a.ex.saldo) : '—', a.ex.saldoData ? 'em ' + dBR(a.ex.saldoData) : 'o arquivo não trouxe saldo', '')}${kpi('Saldo no sistema', brl2(sd ? sd.saldo : 0), esc(concConta), '')}${kpi('Conciliadas', ls.filter(l => l.st === 'ok').length + ' de ' + ls.filter(l => l.st !== 'ign').length, '', 'pos')}${kpi('Precisam de você', pend.length, ls.filter(l => l.st === 'sug').length + ' sugestão(ões) · ' + ls.filter(l => l.st === 'novo').length + ' sem lançamento', pend.length ? 'neg' : '')}</div>
     ${a.ex.saldo != null && sd && Math.abs(a.ex.saldo - sd.saldo) > 0.01 && !pend.length ? `<div class="alert">Tudo conciliado, mas o saldo do banco difere do sistema em ${brl2(a.ex.saldo - sd.saldo)}. Pode haver lançamentos anteriores ao período do extrato ou saldo inicial da conta a ajustar em Cadastros.</div>` : ''}
@@ -2089,7 +2089,7 @@ VIEWS.conciliacao = {
         const buf = new Uint8Array(await file.arrayBuffer());
         let txt = new TextDecoder('utf-8').decode(buf); if (txt.includes('\uFFFD')) txt = new TextDecoder('windows-1252').decode(buf);
         const r = lerExtratoBanco(txt); if (!r.linhas.length) { toast('Não encontrei lançamentos nesse arquivo.', 'err'); return; }
-        if (r.acct) { const dig = soDig(r.acct); const achou = E().contas.find(c => c.num && dig && (soDig(c.num).endsWith(dig.slice(-5)) || dig.endsWith(soDig(c.num).slice(-5)))); if (achou && achou.nome !== concConta && await confirmar(`Este extrato é da conta ${esc(r.acct)}, cadastrada como <b>${esc(achou.nome)}</b>. Importar nela em vez de ${esc(concConta)}?`, 'Usar ' + achou.nome, false)) { concConta = achou.nome; } }
+        const destino = await contaDoExtrato(r); if (!destino) return; concConta = destino;
         const linhas = {}; const atuais = (S.extratos && S.extratos[contaId(concConta)] && S.extratos[contaId(concConta)].linhas) || {};
         r.linhas.forEach(l => { if (!atuais[l.id]) linhas[l.id] = JSON.stringify(l); });
         const dados = { conta: concConta, linhas, importado: Date.now() }; if (r.saldo != null) { dados.saldo = r.saldo; dados.saldoData = r.saldoData; }
